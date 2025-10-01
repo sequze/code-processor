@@ -1,6 +1,4 @@
-from typing import Annotated
-
-from pydantic import BaseModel, NonNegativeInt, Field
+from pydantic import BaseModel
 from uuid import UUID
 from enum import Enum
 
@@ -8,12 +6,17 @@ class TaskStatus(str, Enum):
     in_progress = "in_progress"
     ready = "ready"
 
+class Result(BaseModel):
+    status: str
+    error_message: str | None = None
+    output: str
+
 class Task(BaseModel):
     uuid: UUID
     status: TaskStatus
     compiler_name: str
     program: str
-    result: str | None
+    result: Result | None
 
 class User(BaseModel):
     id: UUID

@@ -1,0 +1,34 @@
+{
+  "success": [
+    {
+      "code": "print('Hello from Python')",
+      "compiler": "python",
+      "result": "Hello from Python\n"
+    },
+    {
+      "code": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello from GCC\\n\");\n    return 0;\n}",
+      "compiler": "gcc",
+      "result": "Hello from GCC\n"
+    },
+    {
+      "code": "#include <stdio.h>\n\nint main() {\n    printf(\"Hello from Clang\\n\");\n    return 0;\n}",
+      "compiler": "clang",
+      "result": "Hello from Clang\n"
+    }
+  ],
+  "fail": [
+    {
+      "code": "print('Hello from Python'",
+      "compiler": "python"
+    },
+    {
+      "code": "#include <stdio.h>\n\nint main( {\n    printf(\"Hello from GCC\\n\");\n    return 0;\n}",
+      "compiler": "gcc"
+    },
+    {
+      "code": "#include <stdio.h>\n\nint main( {\n    printf(\"Hello from Clang\\n\");\n    return 0;\n}",
+      "compiler": "clang"
+    }
+  ]
+
+}

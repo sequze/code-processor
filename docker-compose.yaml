@@ -1,0 +1,59 @@
+services:
+  backend:
+    build: ./backend/
+    container_name: backend
+    ports:
+      - "8000:8000"
+    depends_on:
+      consumer:
+          condition: service_started
+      broker:
+          condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/docs" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  consumer:
+    build: ./code_processor/
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp:/tmp
+    depends_on:
+      broker:
+          condition: service_healthy
+
+  broker:
+    image: rabbitmq:3.10.7-management
+    hostname: rabbitmq
+    ports:
+      - "15672:15672"
+      - "5672:5672"
+    healthcheck:
+      test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app_test:
+    build: .
+    environment:
+      - BASE_URL=http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+      consumer:
+        condition: service_started
+    profiles: ['test']
+
+  worker_test:
+    build:
+      context: ./code_processor
+      dockerfile: Test.Dockerfile
+    depends_on:
+      consumer:
+        condition: service_started
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp:/tmp
+    profiles: ['test']

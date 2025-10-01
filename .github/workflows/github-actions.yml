@@ -25,6 +25,8 @@ jobs:
       - name: Build and Test
         run: make launch_with_tests
 
+      - name: Test Worker
+        run: make launch_worker_tests
       - name: Shut Down Docker Compose
         if: always()
         run: make stop_services

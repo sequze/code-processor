@@ -52,7 +52,6 @@ class RunConfig:
     run_cmd: list[str]
 
 
-# TODO: вынести в json
 LANG_CONFIGS: dict[str, RunConfig] = {
     "gcc": RunConfig(
         filename="main.c",

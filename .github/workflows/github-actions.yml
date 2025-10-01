@@ -27,4 +27,4 @@ jobs:
 
       - name: Shut Down Docker Compose
         if: always()
-        run: make_stop_services
+        run: make stop_services

@@ -1,18 +1,24 @@
 from fastapi import APIRouter, HTTPException
 from services.auth.schemas import SAuthRequest
 
-from services.auth.service import UserAuthService, LoginExistsError, UserNotFoundError
+from services.auth.service import (
+    UserAuthService,
+    LoginExistsError,
+    UserNotFoundError,
+    AuthError,
+)
 
 router = APIRouter()
 
 service = UserAuthService
 
+
 @router.post("/register", status_code=201)
 async def register(
-        data: SAuthRequest,
+    data: SAuthRequest,
 ):
     try:
-        service.register(data)
+        await service.register(data)
         return {"status": "success"}
     except LoginExistsError:
         raise HTTPException(status_code=409, detail="Login already exists")
@@ -20,14 +26,14 @@ async def register(
 
 @router.post("/login")
 async def login(
-        data: SAuthRequest,
+    data: SAuthRequest,
 ):
     try:
-        token = service.login(data)
+        token = await service.login(data)
+
         return {
             "token": token,
             "token_type": "bearer",
         }
-    except UserNotFoundError:
+    except AuthError:
         raise HTTPException(status_code=401, detail="Incorrect username or password")
-

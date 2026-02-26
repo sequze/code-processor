@@ -2,28 +2,31 @@ from pydantic import BaseModel
 from uuid import UUID
 from enum import Enum
 
+
 class TaskStatus(str, Enum):
     in_progress = "in_progress"
     ready = "ready"
+
 
 class Result(BaseModel):
     status: str
     error_message: str | None = None
     output: str
 
+
 class Task(BaseModel):
-    uuid: UUID
+    id: int
     status: TaskStatus
     compiler_name: str
     program: str
-    result: Result | None
+
 
 class User(BaseModel):
-    id: UUID
+    id: int
     login: str
-    password: str
+    password_hash: str
 
 
 class Session(BaseModel):
-    user_id: UUID
+    user_id: int
     session_id: UUID

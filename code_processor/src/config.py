@@ -5,8 +5,11 @@ from dataclasses import dataclass
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).parent.parent.resolve()
 ENV_PATH = BASE_DIR / ".env"
+
+if not ENV_PATH.exists():
+    ENV_PATH = BASE_DIR / ".env.example"
 
 
 def configure_logging(level: int = logging.INFO):
@@ -71,6 +74,18 @@ LANG_CONFIGS: dict[str, RunConfig] = {
 }
 
 
+class DbConfig(BaseModel):
+    name: str
+    port: int
+    host: str
+    user: str
+    password: str
+
+    @property
+    def url(self):
+        return f"postgresql+psycopg://{self.user}:{self.password}@{self.host}:{self.port}/{self.name}"
+
+
 class Settings(BaseSettings):
     lang_configs: dict[str, RunConfig] = LANG_CONFIGS
     broker: RabbitConfig
@@ -80,6 +95,7 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",
         env_prefix="APP__",
     )
+    db: DbConfig
 
 
 settings = Settings()

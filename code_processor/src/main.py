@@ -3,7 +3,6 @@ from typing import TYPE_CHECKING
 import logging
 
 import pika
-import requests
 
 from code_runner import CodeRunner
 from config import (
@@ -11,6 +10,8 @@ from config import (
     RabbitConfig,
     settings,
 )
+
+from db import Repository
 
 if TYPE_CHECKING:
     from pika.adapters.blocking_connection import BlockingChannel
@@ -33,14 +34,11 @@ class BrokerConsumer:
 
     @classmethod
     def generate_json_response(cls, res, exc):
-        data = {
+        return {
+            "status": "success" if exc == "" else "error",
             "output": res,
+            "error_message": exc,
         }
-        if exc != "":
-            data.update(status="error", error_message=exc)
-        else:
-            data.update(status="success")
-        return data
 
     def run_users_code(self, msg_body: dict):
         res = exc = ""
@@ -57,15 +55,8 @@ class BrokerConsumer:
 
     def commit_user_result(self, result: dict, task_id: int):
         try:
-            response = requests.post(
-                f"http://backend:8000/api/task/commit/{task_id}",
-                json=result,
-                timeout=5,
-            )
-            response.raise_for_status()
-        except requests.RequestException as e:
-            log.error("Failed to send result to backend: %s", e)
-            return False
+            result_id = Repository.create_result(**result)
+            Repository.complete_task(task_id, result_id)
         except Exception as e:
             log.exception("Unexpected error while processing message: %s", e)
             return False
@@ -84,7 +75,8 @@ class BrokerConsumer:
         log.debug("properties: %s", properties)
         log.debug("body: %s", body)
         result = self.run_users_code(msg_body)
-        if self.commit_user_result(result, msg_body["id"]):
+        is_commited = self.commit_user_result(result, msg_body["id"])
+        if is_commited:
             channel.basic_ack(delivery_tag=method.delivery_tag)
             log.info("Message processed successfully")
 
@@ -105,6 +97,17 @@ class BrokerConsumer:
 
 def main():
     configure_logging(level=logging.DEBUG)
+    noisy = (
+        "pika",
+        "pika.adapters",
+        "pika.adapters.utils",
+        "pika.adapters.utils.io_services_utils",
+        "pika.connection",
+    )
+    for name in noisy:
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.WARNING)
+        logger.propagate = False
     consumer = BrokerConsumer(settings.broker)
     consumer.consume_messages()
 

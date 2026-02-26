@@ -1,9 +1,17 @@
 from functools import cached_property
 
 from pydantic import BaseModel
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 import pika
 import logging
+from pathlib import Path
+
+BASE_DIR = Path(__file__).parent.parent.parent.resolve()
+
+ENV_PATH = BASE_DIR / ".env"
+
+if not ENV_PATH.exists():
+    ENV_PATH = BASE_DIR / ".env.example"
 
 
 def configure_logging(level: int = logging.INFO):
@@ -36,31 +44,37 @@ class RabbitConfig(BaseModel):
         )
 
 
-RMQ_HOST = "broker"
-RMQ_PORT = 5672
+class RedisConfig(BaseModel):
+    host: str
+    port: int
 
-RMQ_USER = "guest"
-RMQ_PASSWORD = "guest"
 
-MQ_EXCHANGE = ""
-MQ_ROUTING_KEY = "compiler"
+class DbConfig(BaseModel):
+    name: str
+    port: int
+    host: str
+    user: str
+    password: str
+
+    @property
+    def url(self):
+        return f"postgresql+asyncpg://{self.user}:{self.password}@{self.host}:{self.port}/{self.name}"
 
 
 class Settings(BaseSettings):
     api_prefix: APIPrefix = APIPrefix()
     broker: RabbitConfig
+    db: DbConfig
+    model_config = SettingsConfigDict(
+        env_file=ENV_PATH,
+        case_sensitive=False,
+        env_nested_delimiter="__",
+        env_prefix="APP__",
+    )
+    redis: RedisConfig
 
 
-rabbit_settings = RabbitConfig(
-    host=RMQ_HOST,
-    port=RMQ_PORT,
-    username=RMQ_USER,
-    password=RMQ_PASSWORD,
-    exchange=MQ_EXCHANGE,
-    routing_key=MQ_ROUTING_KEY,
-)
-
-settings = Settings(broker=rabbit_settings)
+settings = Settings()
 
 
 def get_connection() -> pika.BlockingConnection:

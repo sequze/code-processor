@@ -1,10 +1,11 @@
 import json
-
+import logging
 from core.models import Task, TaskStatus, Result
+from services.tasks.repository import TasksRepository
 from services.tasks.schemas import SCreateTask
-from uuid import uuid4, UUID
-
 from producer import send_message
+
+log = logging.getLogger(__name__)
 
 
 def escape_code_for_json(code):
@@ -25,52 +26,66 @@ class TaskNotFoundError(Exception):
 
 
 class TasksService:
-    @classmethod
-    def get_task(cls, uuid: UUID):
-        task = None
-        for i in tasks:
-            if i.uuid == uuid:
-                task = i
-        return task
+    repository = TasksRepository
 
     @classmethod
-    def create(cls, data: SCreateTask):
+    async def get_task_by_id(cls, id: int) -> Task | None:
+        task_rows = await cls.repository.get_by_id(id)
+        if task_rows:
+            return Task(
+                id=task_rows[0],
+                status=task_rows[1],
+                compiler_name=task_rows[2],
+                program=task_rows[3],
+            )
+        return None
 
-        task = Task(
-            uuid=uuid4(),
+    @classmethod
+    async def create(cls, data: SCreateTask):
+        # program = escape_code_for_json(data.program)
+        res = await cls.repository.insert(
             status=TaskStatus.in_progress,
             compiler_name=data.compiler_name,
-            program=escape_code_for_json(data.program),
-            result=None,
+            program=data.program,
         )
-        tasks.append(task)
+        task_id = res[0]
+        # task = Task(
+        #     status=TaskStatus.in_progress,
+        #     compiler_name=data.compiler_name,
+        #     program=escape_code_for_json(data.program),
+        #     result=None,
+        # )
         send_message(
             {
-                "id": str(task.uuid),
-                "code": task.program,
-                "compiler": task.compiler_name,
+                "id": str(task_id),
+                "code": data.program,
+                "compiler": data.compiler_name,
             }
         )
-        return task
+        return task_id
+
+    # @classmethod
+    # def commit(cls, id: UUID, result: Result):
+    #     task = cls.get_task(id)
+    #     if task is None:
+    #         raise TaskNotFoundError()
+    #     task.result = result
+    #     task.status = TaskStatus.ready
 
     @classmethod
-    def commit(cls, id: UUID, result: Result):
-        task = cls.get_task(id)
-        if task is None:
-            raise TaskNotFoundError()
-        task.result = result
-        task.status = TaskStatus.ready
-
-    @classmethod
-    def get_status(cls, uuid: UUID):
-        task = cls.get_task(uuid)
+    async def get_status(cls, id: int):
+        task = await cls.get_task_by_id(id)
         if not task:
             raise TaskNotFoundError
         return task.status
 
     @classmethod
-    def get_result(cls, uuid: UUID):
-        task = cls.get_task(uuid)
-        if not task:
+    async def get_result(cls, id: int):
+        result_rows = await cls.repository.get_result_by_task_id(id)
+        if result_rows[0] == None:
             raise TaskNotFoundError
-        return task.result
+        return Result(
+            status=result_rows[0],
+            error_message=result_rows[1],
+            output=result_rows[2],
+        )
